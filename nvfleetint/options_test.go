@@ -198,3 +198,17 @@ func TestFilterOptionMarshalRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// Verifies a string option clears fields left by an earlier object decode.
+func TestFilterOptionUnmarshalResetsObjectFields(t *testing.T) {
+	var option FilterOption
+	if err := json.Unmarshal([]byte(`{"id":"cz-1","value":"East","options":["Training"]}`), &option); err != nil {
+		t.Fatalf("decode object option: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`"NVIDIA-H100"`), &option); err != nil {
+		t.Fatalf("decode string option: %v", err)
+	}
+	if option.ID != "" || option.Value != "NVIDIA-H100" || option.Options != nil {
+		t.Fatalf("unexpected option after string decode: %#v", option)
+	}
+}
