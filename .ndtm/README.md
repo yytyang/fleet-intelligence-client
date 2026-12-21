@@ -23,13 +23,10 @@ kubectl --context kind-ndtm-dev apply -f .ndtm/worker.yaml
 ndtmctl testtask create -f .ndtm/fleet-unit-tests.yaml
 PR_NUMBER=123
 PR_SHA='replace-with-full-PR-head-SHA'
-ndtmctl testtask trigger fleet-unit-tests -n fleet-ci \
-  -p "pr-number=$PR_NUMBER" -p "commit=$PR_SHA"
-EXECUTION_ID='replace-with-returned-execution-id'
-ndtmctl execution get "$EXECUTION_ID"
+bash .ndtm/run-pr-tests.sh "$PR_NUMBER" "$PR_SHA"
 ```
 
-Open the execution in the NDTM Dashboard for step logs. Repeat with a failing test to check that the execution reports failure.
+The same script runs in GitHub Actions. It waits for the final execution status and prints the execution ID. Open that execution in the NDTM Dashboard for step logs. Repeat with a failing test to check that the execution reports failure.
 
 ## Enable the GitHub check
 

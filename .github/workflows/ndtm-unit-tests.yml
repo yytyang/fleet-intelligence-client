@@ -15,9 +15,16 @@ jobs:
     name: NDTM PR unit tests
     runs-on: [self-hosted, ndtm-pr]
     environment: ndtm-pr
+    permissions:
+      contents: read
     timeout-minutes: 25
     steps:
-      # This job runs from the base branch. The isolated NDTM worker runs the PR code.
+      # Load the script from the same trusted revision as this workflow.
+      - name: Check out workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
       - name: Submit TestTask and wait for results
         shell: bash
         env:
@@ -26,45 +33,4 @@ jobs:
           NDTM_AUTH_TOKEN: ${{ secrets.NDTM_AUTH_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          : "${NDTM_OPERATOR_URL:?Set NDTM_OPERATOR_URL in the ndtm-pr environment}"
-          : "${NDTM_AUTH_TOKEN:?Set NDTM_AUTH_TOKEN in the ndtm-pr environment}"
-
-          submission=$(ndtmctl testtask trigger fleet-unit-tests -n fleet-ci \
-            -p "pr-number=$PR_NUMBER" -p "commit=$PR_SHA")
-          if [[ ! $submission =~ ^Execution\ ([0-9a-f-]{36})\ accepted$ ]]; then
-            printf 'Unexpected NDTM submission response: %s\n' "$submission" >&2
-            exit 1
-          fi
-          execution_id=${BASH_REMATCH[1]}
-          echo "NDTM execution $execution_id for PR #$PR_NUMBER at $PR_SHA"
-          printf 'NDTM execution ID: `%s`\n' "$execution_id" >> "$GITHUB_STEP_SUMMARY"
-
-          cancel_execution() {
-            ndtmctl execution cancel "$execution_id" || true
-          }
-          trap 'cancel_execution; exit 130' INT
-          trap 'cancel_execution; exit 143' TERM
-
-          deadline=$((SECONDS + 1200))
-          while (( SECONDS < deadline )); do
-            if execution=$(ndtmctl execution get "$execution_id" -o json) &&
-               status=$(jq -er '.status' <<< "$execution"); then
-              echo "NDTM execution $execution_id: $status"
-              case "$status" in
-                Succeeded) exit 0 ;;
-                Failed|Cancelled)
-                  jq '{id, status, targets}' <<< "$execution"
-                  exit 1
-                  ;;
-              esac
-            else
-              echo "Could not read execution $execution_id; retrying" >&2
-            fi
-            sleep 10
-          done
-
-          echo "Timed out waiting for NDTM execution $execution_id" >&2
-          cancel_execution
-          exit 1
+        run: bash .ndtm/run-pr-tests.sh "$PR_NUMBER" "$PR_SHA"
