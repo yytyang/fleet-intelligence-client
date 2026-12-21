@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-ci
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fleet-pr-tests
+  namespace: fleet-ci
+automountServiceAccountToken: false
