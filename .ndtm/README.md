@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Run PR unit tests with NDTM
 
-The NDTM check runs `go test ./...` on the pull request's head commit, including any new Go unit tests.
+This local TestTask runs `go test ./...` on the pull request's head commit.
 
 ## Try it locally
 
@@ -23,18 +23,10 @@ kubectl --context kind-ndtm-dev apply -f .ndtm/worker.yaml
 ndtmctl testtask create -f .ndtm/fleet-unit-tests.yaml
 PR_NUMBER=123
 PR_SHA='replace-with-full-PR-head-SHA'
-bash .ndtm/run-pr-tests.sh "$PR_NUMBER" "$PR_SHA"
+ndtmctl testtask trigger fleet-unit-tests -n fleet-ci \
+  -p "pr-number=$PR_NUMBER" -p "commit=$PR_SHA"
 ```
 
-The same script runs in GitHub Actions. It waits for the final execution status and prints the execution ID. Open that execution in the NDTM Dashboard for step logs. Repeat with a failing test to check that the execution reports failure.
+Use the returned execution ID to find the result and logs in the NDTM Dashboard.
 
-## Enable the GitHub check
-
-The workflow lives in `.github/workflows/ndtm-unit-tests.yml` and runs from `main`. Enable Actions on the fork if needed.
-
-1. Give the `ndtm-pr` runner label to a dedicated runner that can reach your Operator and has `bash`, `jq`, and a matching `ndtmctl` version. Keep the runner isolated from unrelated jobs. For a public repository, use a disposable runner and require approval for workflows from outside collaborators.
-2. In the GitHub `ndtm-pr` environment, restrict deployments to the `main` branch. Set the `NDTM_OPERATOR_URL` and `NDTM_TEAM` variables and the `NDTM_AUTH_TOKEN` secret. Use a CI account with Team Member access. If Team access is disabled on a local instance, omit `NDTM_TEAM`.
-3. Before enabling automatic runs from public PRs, use an isolated worker with no sensitive workloads or credentials in the test namespace. Restrict test Pod egress to the DNS and download services needed for public checkout and Go modules. Use a network policy implementation that enforces those restrictions. The smoke test on a stock local kind cluster is for trusted code.
-4. Open a PR against `main`, then push another commit. Confirm that each GitHub job shows its own execution ID and reports the corresponding test result. Once it works, you can make **NDTM PR unit tests** a required check.
-
-The GitHub job sends only the PR number and head SHA to NDTM. Keep checkout and execution of PR code in the worker TestTask. If a newer push changes the PR ref before the worker fetches it, the older job fails with `PR head changed before checkout`. The push starts its own check.
+The TestTask verifies that the remote PR head still matches the requested SHA before running Go tests. If the PR has moved, use its latest head SHA for the next run.
