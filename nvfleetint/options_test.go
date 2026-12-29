@@ -198,3 +198,17 @@ func TestFilterOptionMarshalRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// Verifies a malformed filter option does not replace a previously decoded value.
+func TestFilterOptionMalformedInputPreservesValue(t *testing.T) {
+	var option FilterOption
+	if err := json.Unmarshal([]byte(`{"id":"cz-1","value":"East"}`), &option); err != nil {
+		t.Fatalf("decode original option: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"id":"cz-2","value":"West","options":42}`), &option); err == nil {
+		t.Fatal("expected malformed child options to return an error")
+	}
+	if option.ID != "cz-1" || option.Value != "East" {
+		t.Fatalf("malformed input changed the original option: %#v", option)
+	}
+}
