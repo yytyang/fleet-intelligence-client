@@ -198,3 +198,20 @@ func TestFilterOptionMarshalRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterOptionMarshalKeepsChildrenWithoutID(t *testing.T) {
+	option := FilterOption{
+		Value: "East",
+		Options: []FilterOption{
+			{Value: "Training"},
+		},
+	}
+	got, err := json.Marshal(option)
+	if err != nil {
+		t.Fatalf("marshal filter option: %v", err)
+	}
+	want := `{"id":"","value":"East","options":["Training"]}`
+	if string(got) != want {
+		t.Errorf("marshal filter option = %s, want %s", got, want)
+	}
+}
