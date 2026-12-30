@@ -198,3 +198,36 @@ func TestFilterOptionMarshalRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterOptionMarshalKeepsChildrenWithoutID(t *testing.T) {
+	option := FilterOption{
+		Value: "East",
+		Options: []FilterOption{
+			{Value: "Training"},
+		},
+	}
+	got, err := json.Marshal(option)
+	if err != nil {
+		t.Fatalf("marshal filter option: %v", err)
+	}
+	want := `{"id":"","value":"East","options":["Training"]}`
+	if string(got) != want {
+		t.Errorf("marshal filter option = %s, want %s", got, want)
+	}
+}
+
+func TestFilterOptionUnmarshalStringClearsChildren(t *testing.T) {
+	option := FilterOption{
+		ID:    "cz-1",
+		Value: "East",
+		Options: []FilterOption{
+			{Value: "Training"},
+		},
+	}
+	if err := json.Unmarshal([]byte(`"NVIDIA-H100"`), &option); err != nil {
+		t.Fatalf("unmarshal filter option: %v", err)
+	}
+	if option.ID != "" || option.Value != "NVIDIA-H100" || option.Options != nil {
+		t.Errorf("unmarshal string yielded %+v, want only Value set to NVIDIA-H100", option)
+	}
+}
